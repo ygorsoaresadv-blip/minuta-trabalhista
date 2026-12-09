@@ -13,8 +13,13 @@ function frontmatter(texto) {
   return m ? m[1] : "";
 }
 
-test("as cinco skills existem", () => {
-  assert.deepEqual([...skills].sort(), ["documento", "escrita", "lembrar", "perfil", "teses"]);
+test("as seis skills existem", () => {
+  assert.deepEqual([...skills].sort(), ["documento", "escrita", "lembrar", "perfil", "teses", "transcrever"]);
+});
+
+test("transcrever é avulsa: o agente redator não a usa", () => {
+  const redator = readFileSync(join(raiz, "agents", "redator.md"), "utf8");
+  assert.doesNotMatch(redator, /transcre/i);
 });
 
 test("agente redator: frontmatter, skills citadas existem e nenhuma ação externa permitida", () => {

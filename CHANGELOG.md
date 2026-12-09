@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-09)
+
+- `minuta:transcrever`: ferramenta avulsa que transcreve os áudios e vídeos de uma pasta indicada pelo advogado e gera
+  um Word com minutagem e quem falou. Whisper (faster-whisper) e separação de vozes (sherpa-onnx) no próprio
+  computador, sem conta em serviço externo. Só roda quando o advogado pede; o agente redator não a usa.
+
 ## 1.0.0 (2026-11-18)
 
 Primeira versão pronta para uso, depois de dois testes de ponta a ponta (inicial e contestação, casos fictícios) e de

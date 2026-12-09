@@ -9,6 +9,7 @@ perfil.md
 gosto.md
 !skills/lembrar/templates/gosto.md
 anonimizar-extra.txt
+*.transcricao.json
 tests/lista-negra.txt
 
 node_modules/

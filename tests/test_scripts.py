@@ -23,6 +23,7 @@ gerar_docx = carregar("gerar_docx", "skills/documento/scripts/gerar_docx.py")
 montar_base = carregar("montar_base", "skills/teses/scripts/montar_base.py")
 buscar_teses = carregar("buscar_teses", "skills/teses/scripts/buscar_teses.py")
 conferir = carregar("conferir", "skills/escrita/scripts/conferir.py")
+transcrever = carregar("transcrever", "skills/transcrever/scripts/transcrever.py")
 
 
 def titulo(doc, texto):
@@ -260,6 +261,72 @@ class TestConferir(unittest.TestCase):
     def test_jurisprudencia_nao_e_conferida_como_texto_do_advogado(self):
         blocos = [{"type": "jurisprudencia", "text": "Entendemos que o Relator(a) decidiu às 7:30, fls. 3."}]
         self.assertEqual(conferir.conferir(blocos, "replica"), ([], []))
+
+
+class TestTranscrever(unittest.TestCase):
+    """Só a parte que junta palavras e falantes e o Word; Whisper e separador de vozes não rodam aqui."""
+
+    TRECHOS = [{"inicio": 0.0, "fim": 3.0, "falante": 0}, {"inicio": 3.2, "fim": 6.0, "falante": 1}]
+    PALAVRAS = [{"inicio": 0.1, "fim": 0.5, "texto": " Qual"}, {"inicio": 0.6, "fim": 1.0, "texto": " o"},
+                {"inicio": 1.1, "fim": 1.6, "texto": " horário?"}, {"inicio": 3.4, "fim": 3.9, "texto": " Das"},
+                {"inicio": 4.0, "fim": 4.4, "texto": " 8h"}, {"inicio": 4.5, "fim": 5.0, "texto": " às"},
+                {"inicio": 5.1, "fim": 5.5, "texto": " 18h."}]
+
+    def test_minutagem(self):
+        self.assertEqual(transcrever.minutagem(0), "00:00:00")
+        self.assertEqual(transcrever.minutagem(3725.9), "01:02:05")
+
+    def test_separa_pergunta_e_resposta(self):
+        falas = transcrever.montar_falas(self.PALAVRAS, self.TRECHOS)
+        self.assertEqual([(f["falante"], f["texto"]) for f in falas],
+                         [(0, "Qual o horário?"), (1, "Das 8h às 18h.")])
+        self.assertAlmostEqual(falas[1]["inicio"], 3.4)
+
+    def test_troca_de_falante_nao_corta_a_frase(self):
+        # o separador de vozes erra a borda: "horário?" cai no trecho do outro falante
+        trechos = [{"inicio": 0.0, "fim": 1.2, "falante": 0}, {"inicio": 1.2, "fim": 6.0, "falante": 1}]
+        falas = transcrever.montar_falas(self.PALAVRAS, trechos)
+        self.assertEqual([(f["falante"], f["texto"]) for f in falas],
+                         [(0, "Qual o horário?"), (1, "Das 8h às 18h.")])
+
+    def test_palavra_fora_de_trecho_vai_para_o_mais_proximo(self):
+        self.assertEqual(transcrever.falante_da_palavra(6.3, 6.6, self.TRECHOS), 1)
+        self.assertEqual(transcrever.falante_da_palavra(1.0, 2.0, []), 0)
+
+    def test_fala_longa_ganha_nova_minutagem_no_fim_da_frase(self):
+        # fala contínua de 100 s: a frase que passa de 60 s não é cortada no meio, a próxima ganha minutagem
+        palavras = [{"inicio": float(i), "fim": i + 1.0, "texto": " fim." if i == 70 else " palavra"}
+                    for i in range(100)]
+        falas = transcrever.montar_falas(palavras, [{"inicio": 0, "fim": 200, "falante": 0}])
+        self.assertEqual(len(falas), 2)
+        self.assertTrue(falas[0]["texto"].endswith("fim."))
+        self.assertEqual(falas[1]["inicio"], 71.0)
+
+    def test_nomes_contam_de_um_e_juntam_vozes_da_mesma_pessoa(self):
+        nomes = transcrever.ler_nomes(["1=juíza", "3=Juíza", "2=TESTEMUNHA"])
+        self.assertEqual(nomes, {"0": "JUÍZA", "2": "JUÍZA", "1": "TESTEMUNHA"})
+        falas = [{"inicio": 0, "fim": 2, "falante": 0, "texto": "Bom dia."},
+                 {"inicio": 2.5, "fim": 4, "falante": 2, "texto": "Qual o horário?"},
+                 {"inicio": 4.5, "fim": 6, "falante": 1, "texto": "Das 8h às 18h."},
+                 {"inicio": 7, "fim": 8, "falante": 3, "texto": "Pela ordem."}]
+        saida = transcrever.aplicar_nomes(falas, nomes)
+        self.assertEqual([(f["nome"], f["texto"]) for f in saida],
+                         [("JUÍZA", "Bom dia. Qual o horário?"), ("TESTEMUNHA", "Das 8h às 18h."),
+                          ("FALANTE 4", "Pela ordem.")])
+
+    def test_word_tem_minutagem_e_nome_em_negrito(self):
+        dados = {"arquivo": "audiencia.mp4", "duracao": 6.0, "modelo": "teste", "transcrito_em": "2026-01-02",
+                 "nomes": {"0": "JUÍZA"}, "falas": transcrever.montar_falas(self.PALAVRAS, self.TRECHOS)}
+        with tempfile.TemporaryDirectory() as tmp:
+            destino = Path(tmp) / "t.docx"
+            transcrever.gerar_word(dados, destino)
+            paragrafos = Document(destino).paragraphs
+        textos = [p.text for p in paragrafos]
+        self.assertIn("[00:00:00] JUÍZA: Qual o horário?", textos)
+        self.assertIn("[00:00:03] FALANTE 2: Das 8h às 18h.", textos)
+        fala = next(p for p in paragrafos if p.text.startswith("[00:00:03]"))
+        self.assertTrue(fala.runs[0].bold)
+        self.assertNotIn("—", "".join(textos))
 
 
 if __name__ == "__main__":

@@ -44,6 +44,7 @@ Requisitos: Python 3.9 ou mais novo e `pip install python-docx`. Para petições
 | `minuta:teses` | Monta a base de teses a partir das suas petições `.docx`, troca dados pessoais por marcadores e entrega um relatório do que trocou e do que parece ter sobrado. Busca e mostra a tese literal para adaptar. |
 | `minuta:perfil` | Cria o perfil do escritório em `~/.claude/minuta/perfil.md`. |
 | `minuta:lembrar` | Guarda uma correção sua no perfil do escritório ou no seu gosto pessoal, para não repetir. |
+| `minuta:transcrever` | Ferramenta avulsa: transcreve os áudios e vídeos de uma pasta que você indica e gera um Word com minutagem e quem falou (`[00:02:15] JUÍZA: ...`). Roda no seu computador, sem enviar o áudio. Só roda quando você pede; não entra na redação das peças. |
 
 ## Agente redator
 
@@ -78,6 +79,22 @@ A conferência também roda sozinha, sobre qualquer minuta:
 ```
 python skills/escrita/scripts/conferir.py conteudo.json --peca inicial
 ```
+
+## Transcrever áudio e vídeo
+
+Coloque os arquivos numa pasta qualquer e peça: "transcreve os áudios da pasta X". Para cada arquivo, ao lado dele,
+saem `Transcrição - <nome>.docx` e `<nome>.transcricao.json`. O Whisper transcreve e o sherpa-onnx separa as vozes; o
+Claude lê o texto e dá nome a cada voz (juíza, testemunha, advogado).
+
+```
+pip install faster-whisper sherpa-onnx python-docx
+python skills/transcrever/scripts/transcrever.py "C:\pasta\dos\audios" --falantes 3
+python skills/transcrever/scripts/transcrever.py --word "C:\pasta\dos\audios\video.transcricao.json" --falante 1=JUÍZA --falante 2=TESTEMUNHA
+```
+
+Na primeira vez baixa uns 1,6 GB de modelos para `~/.claude/minuta/modelos`; depois funciona sem internet. Num notebook
+sem placa de vídeo, leva perto da duração do áudio. É transcrição automática: confira na gravação, pela minutagem,
+antes de citar.
 
 ## Três camadas
 
